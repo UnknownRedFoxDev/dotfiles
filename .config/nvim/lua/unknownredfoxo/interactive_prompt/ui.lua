@@ -10,6 +10,8 @@ function M.open(opts)
     local prefer_candidate = opts.prefer_candidate or false
     local show_no_matches = opts.show_no_matches or false
     local default_input = opts.default_input or ""
+    local cursor_visible = true
+    local blink_timer = vim.uv.new_timer()
 
     if type(opts.candidates) == "function" then
         candidates_provider = opts.candidates
@@ -45,6 +47,8 @@ function M.open(opts)
     local function close_ui()
         if got_cleaned then return end
         got_cleaned = true
+        cursor_visible = false
+        blink_timer:stop()
         io.stdout:write("\27[?25h")
         vim.o.timeout = og_timeout
         vim.o.timeoutlen = og_timeoutlen
@@ -171,25 +175,36 @@ function M.open(opts)
         end
 
         -- Cursor
-        local hl_cursor = #label + cursor_pos
-        if #input > 0 and cursor_pos <= #input then
-            if #completion_str > 0 then
-                vim.api.nvim_buf_add_highlight(buf, ns_id, "InteractivePromptCursor", 0, hl_cursor, hl_cursor + 1)
+        if cursor_visible then
+            local hl_cursor = #label + cursor_pos
+            if #input > 0 and cursor_pos <= #input then
+                if #completion_str > 0 then
+                    vim.api.nvim_buf_add_highlight(buf, ns_id, "InteractivePromptCursor", 0, hl_cursor, hl_cursor + 1)
+                else
+                    vim.api.nvim_buf_set_extmark(buf, ns_id, 0, hl_cursor, {
+                        virt_text = { { " ", "InteractivePromptCursor" } },
+                        virt_text_pos = "overlay",
+                    })
+                end
             else
-                vim.api.nvim_buf_set_extmark(buf, ns_id, 0, hl_cursor, {
-                    virt_text = { { " ", "InteractivePromptCursor" } },
-                    virt_text_pos = "overlay",
-                })
-            end
-        else
-            if show_no_matches == false then
-                vim.api.nvim_buf_set_extmark(buf, ns_id, 0, hl_cursor, {
-                    virt_text = { { " ", "InteractivePromptCursor" } },
-                    virt_text_pos = "overlay",
-                })
+                if show_no_matches == false then
+                    vim.api.nvim_buf_set_extmark(buf, ns_id, 0, hl_cursor, {
+                        virt_text = { { " ", "InteractivePromptCursor" } },
+                        virt_text_pos = "overlay",
+                    })
+                else
+                    vim.api.nvim_buf_add_highlight(buf, ns_id, "InteractivePromptCursor", 0, hl_cursor, hl_cursor + 1)
+                end
             end
         end
     end
+
+    blink_timer:start(500, 500, function()
+        vim.schedule(function()
+            cursor_visible = not cursor_visible
+            render()
+        end)
+    end)
 
     vim.api.nvim_create_autocmd("BufWipeout", {
         buffer = buf,
