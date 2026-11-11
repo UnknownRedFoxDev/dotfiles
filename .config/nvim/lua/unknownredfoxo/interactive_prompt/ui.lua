@@ -365,37 +365,24 @@ function M.open(opts)
     end, keymap_opts)
 
     vim.keymap.set("n", "<C-l>", function()
-        local result = prompt:get_input()
-        if #current_matches > 0 then
-            result = Completion.get_value(current_matches[1])
-        end
+        if #current_matches == 0 then return end
 
-        if result and result ~= "" then
-            if opts.history then
-                prompt:add_history(result)
-            end
-            close_ui()
-            if opts.on_submit then
-                opts.on_submit(result)
-            end
+        local input = prompt:get_input()
+        local choice = Completion.get_value(current_matches[1])
+        prompt:set_input(choice)
+
+        if choice:sub(-1) == "/" then
+            render()
         end
     end, keymap_opts)
 
     vim.keymap.set("n", "<C-v>", function()
         local clipboard = vim.fn.getreg('+')
         if clipboard and clipboard ~= "" then
-            prompt:set_input(prompt:get_input() .. clipboard)
+            prompt:insert(clipboard)
             render()
         end
     end, keymap_opts)
-
-    -- Copy current input to system clipboard
-    -- vim.keymap.set("n", "<C-y>", function()
-    --     local input = prompt:get_input()
-    --     if input ~= "" then
-    --         vim.fn.setreg('+', input)
-    --     end
-    -- end, keymap_opts)
 
     for i = 32, 126 do
         local char = string.char(i)
