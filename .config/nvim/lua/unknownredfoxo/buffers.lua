@@ -1,19 +1,157 @@
 local M = {}
 
+--- Build the header string for the command
+---@param cmd string
+---@param cwd string
+---@return string
+local function build_header(cmd, cwd)
+    return string.format(
+        "printf '-*- mode: command; default-directory: \"%%s\" -*-\\nProcess started at %%s\\n\\n%%s\\n'; %s",
+        cmd
+    )
+end
+
+--- Wrap command with shell
+---@param cmd string
+---@return string
+local function wrap_with_shell(cmd)
+    local shell = vim.o.shell
+    return string.format("%s -c %s", shell, vim.fn.shellescape(cmd))
+end
+
+--- Format elapsed time
+---@param elapsed_ns number
+---@return string
+local function format_elapsed_time(elapsed_ns)
+    local elapsed_ms = elapsed_ns / 1e6
+    if elapsed_ms >= 1000 then
+        return string.format("%.2fs", elapsed_ms / 1000)
+    else
+        return string.format("%dms", math.floor(elapsed_ms))
+    end
+end
+
+--- Build the completion status message
+---@param exit_code number
+---@param duration string
+---@return string
+local function build_status_message(exit_code, duration)
+    local prefix = "Process "
+    local status_text = (exit_code == 0) and "finished" or "exited abnormally"
+    local full_status = (exit_code == 0) and status_text or (status_text .. " with code " .. tostring(exit_code))
+    return prefix .. full_status .. string.format(" at %s", os.date("%H:%M:%S %Y-%m-%d")) .. ", duration: " .. duration
+end
+
+--- Apply syntax highlighting to the status line
+---@param buf number
+---@param line_idx number
+---@param exit_code number
+---@param status_text string
+local function apply_status_highlighting(buf, line_idx, exit_code, status_text)
+    local ns_id = vim.api.nvim_create_namespace("run_cmd_status")
+    local symbol_hl = (exit_code == 0) and "DiagnosticOk" or "DiagnosticError"
+
+    local line = vim.api.nvim_buf_get_lines(buf, line_idx, line_idx + 1, false)[1]
+    local status_start = string.len("Process ")
+    local status_end = status_start + string.len(status_text)
+
+    vim.api.nvim_buf_add_highlight(buf, ns_id, symbol_hl, line_idx, status_start, status_end)
+
+    if exit_code ~= 0 then
+        local exit_code_start = status_end + string.len(" with code ")
+        local exit_code_end = exit_code_start + string.len(tostring(exit_code))
+        vim.api.nvim_buf_add_highlight(buf, ns_id, symbol_hl, line_idx, exit_code_start, exit_code_end)
+    end
+end
+
+--- Scroll all windows showing the buffer to the bottom
+---@param buf number
+local function scroll_windows_to_bottom(buf)
+    for _, win in ipairs(vim.fn.win_findbuf(buf)) do
+        if vim.api.nvim_win_is_valid(win) then
+            vim.api.nvim_win_call(win, function()
+                local total_lines = vim.api.nvim_buf_line_count(buf)
+                vim.api.nvim_win_set_cursor(win, { total_lines, 0 })
+            end)
+        end
+    end
+end
+
+--- Replace exit message with custom status
+---@param buf number
+---@param last_content_line number
+---@param full_msg string
+local function replace_exit_message(buf, last_content_line, full_msg)
+    vim.api.nvim_buf_set_lines(buf, last_content_line, -1, false, { "", full_msg })
+end
+
+-- ============================================================================
+--                                 PUBLIC API
+-- ============================================================================
+
+--- Create and configure a new buffer
+---@return number buf Buffer number
+function M.create_and_configure_buffer(opts)
+    opts = opts or {}
+    local buf = vim.api.nvim_create_buf(true, true)
+    if buf then
+        vim.api.nvim_win_set_buf(0, buf)
+
+        -- To add more in the future
+        vim.bo[buf].buftype = opts.buftype or 'nofile'
+    end
+    return buf
+end
+
+
+--- Find the last content line in buffer
+---@param buf number
+---@return number Line index
+function M.find_last_content_line(buf)
+    local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+    for i = #lines, 1, -1 do
+        if lines[i]:match("%S") then
+            return i - 1  -- 0-indexed
+        end
+    end
+    return 0
+end
+
+
+--- Find a window that has a buffer with the given name pattern
+---@param buf_name string
+---@return number? win Window number if found
+---@return number? buf Buffer number if found
+function M.find_window_and_buffer(buf_name)
+    for _, win in ipairs(vim.api.nvim_list_wins()) do
+        local buf = vim.api.nvim_win_get_buf(win)
+        local name = vim.api.nvim_buf_get_name(buf)
+        if name:match(vim.pesc(buf_name) .. "$") then
+            return win, buf
+        end
+    end
+    return nil, nil
+end
+
+--- Delete a buffer by name pattern
+---@param buf_name string
+function M.delete_buffer(buf_name)
+    for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+        local name = vim.api.nvim_buf_get_name(buf)
+        if name:match(vim.pesc(buf_name) .. "$") then
+            vim.api.nvim_buf_delete(buf, { force = true })
+            break
+        end
+    end
+end
+
+
 function M.create_custom_buffer(buf_name, delete_prev_win_instance, delete_prev_buf_instance, split_size)
     local target_win = nil
     local target_buf = nil
     split_size = split_size or 16
 
-    for _, win in ipairs(vim.api.nvim_list_wins()) do
-        local buf = vim.api.nvim_win_get_buf(win)
-        local name = vim.api.nvim_buf_get_name(buf)
-        if name:match(vim.pesc(buf_name) .. "$") then
-            target_win = win
-            target_buf = buf
-            break
-        end
-    end
+    target_win, target_buf = M.find_window_and_buffer(buf_name)
 
     if delete_prev_win_instance == true then
         if #vim.api.nvim_list_wins() > 1 and target_win then
@@ -23,13 +161,7 @@ function M.create_custom_buffer(buf_name, delete_prev_win_instance, delete_prev_
     end
 
     if delete_prev_buf_instance == true then
-        for _, buf in ipairs(vim.api.nvim_list_bufs()) do
-            local name = vim.api.nvim_buf_get_name(buf)
-            if name:match(vim.pesc(buf_name) .. "$") then
-                vim.api.nvim_buf_delete(buf, { force = true })
-                break
-            end
-        end
+        M.delete_buffer(buf_name)
     end
     return target_win, target_buf
 end
@@ -37,83 +169,44 @@ end
 function M.create_command_buffer(cmd, buf_name)
     local target_win, target_buf = M.create_custom_buffer(buf_name, true, true)
 
-    local shell = vim.o.shell
     local cwd = vim.uv.cwd()
-    local header = string.format("printf '-*- mode: command; default-directory: \"%%s\" -*-\\nProcess started at %%s\\n\\n%%s\\n'; %s", cmd)
+    local header = build_header(cmd, cwd)
 
-    local wrapped_cmd = string.format("%s -c %s", shell, vim.fn.shellescape(string.format(header, cwd, os.date("%Y-%m-%d %H:%M:%S"), cmd)))
+    local wrapped_cmd = string.format("%s -c %s", vim.o.shell, vim.fn.shellescape(string.format(header, cwd, os.date("%Y-%m-%d %H:%M:%S"), cmd)))
     return wrapped_cmd
 end
 
 function M.execute_command_buffer(wrapped_cmd, buf_name)
-    local current_buf = vim.api.nvim_create_buf(true, true)
+    local current_buf = M.create_and_configure_buffer()
     if current_buf then
         vim.api.nvim_win_set_buf(0, current_buf)
-        vim.bo[current_buf].buftype = 'nofile'
 
         local start_time = vim.uv.hrtime()
         vim.fn.jobstart(wrapped_cmd, {
             term = true,
             on_exit = function(_, exit_code, _)
                 local elapsed_ns = vim.uv.hrtime() - start_time
-                local elapsed_ms = elapsed_ns / 1e6
+                local duration_str = format_elapsed_time(elapsed_ns)
 
-                local duration_str = (elapsed_ms >= 1000)
-                    and string.format("%.2fs", elapsed_ms / 1000)
-                    or string.format("%dms", math.floor(elapsed_ms))
+                local prefix = "Process "
+                local status_text = (exit_code == 0) and "finished" or "exited abnormally"
+                local full_status = (exit_code == 0) and status_text or (status_text .. " with code " .. tostring(exit_code))
+                local full_msg = build_status_message(exit_code, duration_str)
 
                 vim.defer_fn(function()
                     if not vim.api.nvim_buf_is_valid(current_buf) then return end
 
                     vim.bo[current_buf].modifiable = true
 
-                    local prefix = "Process "
-                    local status_text = (exit_code == 0) and "finished" or "exited abnormally"
-                    local full_status = (exit_code == 0) and status_text or (status_text .. " with code " .. tostring(exit_code))
-                    local full_msg = prefix .. full_status .. string.format(" at %s", os.date("%Y-%m-%d %H:%M:%S")) .. ", duration: " .. duration_str
+                    local last_content_line = M.find_last_content_line(current_buf)
+                    replace_exit_message(current_buf, last_content_line + 1, full_msg)
 
-                    -- Reverse search to find the last empty line
-                    local lines = vim.api.nvim_buf_get_lines(current_buf, 0, -1, false)
-                    local last_content_line = #lines
-                    for i = #lines, 1, -1 do
-                        if lines[i]:match("%S") then
-                            last_content_line = i
-                            break
-                        end
-                    end
-
-                    -- Replace the "[Process Exit <exit_code>]" by a custom message
-                    vim.api.nvim_buf_set_lines(current_buf, last_content_line, -1, false, { "", full_msg })
-
-                    -- Highlights
-                    local ns_id = vim.api.nvim_create_namespace("run_cmd_status")
-                    local symbol_hl = (exit_code == 0) and "DiagnosticOk" or "DiagnosticError"
-                    local line_idx = vim.api.nvim_buf_line_count(current_buf) - 1
-                    local status_start = string.len(prefix)
-                    local status_end = status_start + string.len(status_text)
-
-                    -- "finshed" / "exited abnormally" highlighting
-                    vim.api.nvim_buf_add_highlight(current_buf, ns_id, symbol_hl, line_idx, status_start, status_end)
-
-                    -- <exit_code> highlighting
-                    if exit_code ~= 0 then
-                        local exit_code_start = status_end + string.len(" with code ")
-                        local exit_code_end = exit_code_start + string.len(tostring(exit_code))
-                        vim.api.nvim_buf_add_highlight(current_buf, ns_id, symbol_hl, line_idx, exit_code_start, exit_code_end)
-                    end
+                    apply_status_highlighting(current_buf, last_content_line + 2, exit_code, status_text)
 
                     vim.bo[current_buf].modifiable = false
 
-                    -- Force scroll down to see the custom message, othrwise it would get chopped off by the auto-scroll
-                    for _, win in ipairs(vim.fn.win_findbuf(current_buf)) do
-                        if vim.api.nvim_win_is_valid(win) then
-                            vim.api.nvim_win_call(win, function()
-                                local total_lines = vim.api.nvim_buf_line_count(current_buf)
-                                vim.api.nvim_win_set_cursor(win, { total_lines, 0 })
-                            end)
-                        end
-                    end
-                end, 1)
+                    scroll_windows_to_bottom(current_buf)
+                end, 5)
             end,
         })
 
@@ -121,6 +214,5 @@ function M.execute_command_buffer(wrapped_cmd, buf_name)
         vim.cmd("normal! G")
     end
 end
-
 
 return M
