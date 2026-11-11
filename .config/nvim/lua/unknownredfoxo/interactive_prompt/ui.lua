@@ -108,23 +108,44 @@ function M.open(opts)
         end
     end
 
+    local display_input = ""
     local function render(override_matches)
         local input = prompt:get_input()
         local cursor_pos = prompt:get_cursor()
+
+        -- Find the last ~ or ~/ for query truncation
+        local query_input = input
+        local tilde_start = nil
+        for pos in input:gmatch("()~[/]?") do
+            tilde_start = pos
+        end
+
+        if tilde_start then
+            query_input = input:sub(tilde_start)
+        end
+
+        -- Update display_input only when query differs from input
+        -- local display_input = query_input
+        -- vim.notify(tostring(tilde_start), vim.log.levels.INFO)
+        if query_input ~= input and tilde_start > 1 then
+            display_input = input:sub(1, tilde_start - 1)
+        else
+            display_input = ""
+        end
 
         -- Whenever the current matches is dynamically regenerated
         -- or is a single-pass generated list of candidates (e.g. buffers)
         if override_matches then
             current_matches = override_matches
         else
-            local candidates = candidates_provider(input)
-            current_matches = Completion.filter(input, candidates)
+            local candidates = candidates_provider(query_input)
+            current_matches = Completion.filter(query_input, candidates)
         end
 
         completion_str = ""
         local max_visible = 5
-        local common = Completion.common_prefix(current_matches, input)
-        local common_suffix = common:sub(#input + 1)
+        local common = Completion.common_prefix(current_matches, query_input)
+        local common_suffix = common:sub(#query_input + 1)
 
         -- More than 1 candidate found from user input: [User input] {cand1 | cand2 | cand3 | cand4 | ...}
         if #current_matches > 1 then
@@ -136,7 +157,7 @@ function M.open(opts)
             local available_cand = table.concat(display_cand, " | ")
             local extra_fluff = #current_matches > max_visible and " | ..." or ""
 
-            if #common > #input then
+            if #common > #query_input then
                 local remaining_cands = {}
                 for i = 1, #current_matches do
                     local disp = Completion.get_display(current_matches[i])
@@ -162,8 +183,8 @@ function M.open(opts)
             -- end
 
             -- Eat what is already typed
-            if suffix_source:lower():sub(1, #input) == input:lower() then
-                local suffix = suffix_source:sub(#input + 1)
+            if suffix_source:lower():sub(1, #query_input) == query_input:lower() then
+                local suffix = suffix_source:sub(#query_input + 1)
                 if #suffix > 0 then
                     completion_str = "[" .. suffix .. "]"
                 else
@@ -182,7 +203,7 @@ function M.open(opts)
 
         -- [Label] [User input] [candidate(s)]
         -- local inline_display = label .. input .. " " .. completion_str
-        local inline_display = label .. input .. completion_str
+        local inline_display = label .. display_input .. query_input .. completion_str
         update(inline_display)
 
         -- ========= HIGHLIGHTS =========
@@ -194,7 +215,10 @@ function M.open(opts)
 
         -- Typed Input
         local input_start = #label
-        local input_end = input_start + #input
+        local input_display_end = input_start + #display_input
+        vim.api.nvim_buf_add_highlight(buf, ns_id, "Comment", 0, input_start, input_display_end)
+
+        local input_end = input_display_end + #query_input
 
         -- First Candidate
         if #current_matches > 0 then

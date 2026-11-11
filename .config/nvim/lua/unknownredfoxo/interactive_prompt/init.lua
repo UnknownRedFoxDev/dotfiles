@@ -7,6 +7,21 @@ local buffers         = require("unknownredfoxo.buffers")
 local cwd             = require("unknownredfoxo.interactive_prompt.cwd")
 local completion      = require("unknownredfoxo.interactive_prompt.completion")
 
+--- Converts an absolute path to ~ notation if it's under the home directory
+--- @param path string The path to convert
+--- @return string The path with ~ prefix if under home, otherwise the original path
+local function to_tilde_path(path)
+    local home = vim.env.HOME or vim.fn.expand("~")
+    if path:sub(1, #home) == home then
+        local relative = path:sub(#home + 1)
+        if relative == "" then
+            return "~"
+        end
+        return "~" .. relative
+    end
+    return path
+end
+
 local M = {}
 _G.run_command_history = _G.run_command_history or {}
 
@@ -43,12 +58,13 @@ function M.select_file(opts)
     opts = opts or {}
 
     local initial_dir = vim.fn.getcwd() .. "/"
+    local display_dir = to_tilde_path(initial_dir)
 
     ui.open({
         prompt = opts.prompt or "Find File: ",
         candidates = file_provider.get_candidates,
         show_no_matches = true,
-        default_input = initial_dir,
+        default_input = display_dir,
         prefer_candidate = false,
         on_submit = function(choice)
             if choice and choice ~= "" then
