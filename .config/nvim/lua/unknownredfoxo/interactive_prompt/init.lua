@@ -19,7 +19,6 @@ function M.select_executable(opts)
         prompt = opts.prompt or "Execute> ",
         candidates = executable.get_candidates,
         history = _G.run_command_history,
-        show_no_matches = true,
         prefer_candidate = true,
         on_submit = function(choice)
             if choice and choice ~= "" then
