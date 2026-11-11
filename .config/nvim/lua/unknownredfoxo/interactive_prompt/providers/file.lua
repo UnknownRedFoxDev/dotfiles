@@ -40,7 +40,11 @@ function M.get_candidates(input)
     local search_dir = "."
     local input_prefix = ""
 
-    if expanded_input:find("/") then
+     -- Go my hardcoded value
+     if input:sub(1, 1) == "/" then
+         search_dir = input:match("^(.*/)") or "/"
+         input_prefix = search_dir
+     elseif expanded_input:find("/") then
         local tmp_expanded = vim.fn.fnamemodify(expanded_input, ":h")
         search_dir = (expanded_input:sub(-1) ~= "/" and tmp_expanded .. "/") or tmp_expanded
         local last_slash = full_input:match("^(.*/)")
@@ -62,7 +66,10 @@ function M.get_candidates(input)
         if not name then break end
 
         local display_name = name
-        local item_path = to_tilde_path(input_prefix .. name)
+        local item_path = input_prefix .. name
+        if input:sub(1, 1) ~= "/" then
+            item_path = to_tilde_path(item_path)
+        end
 
         local is_dir = type_ == "directory"
         if not is_dir then

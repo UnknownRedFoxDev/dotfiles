@@ -109,26 +109,31 @@ function M.open(opts)
     end
 
     local display_input = ""
+    local query_input = ""
     local function render(override_matches)
         local input = prompt:get_input()
         local cursor_pos = prompt:get_cursor()
 
         -- Find the last ~ or ~/ for query truncation
-        local query_input = input
-        local tilde_start = nil
+        local trigger_pos = nil
+        local trigger_pattern = nil
+
+        -- Check for ~/ triggers
         for pos in input:gmatch("()~[/]?") do
-            tilde_start = pos
+            trigger_pos = pos
+            trigger_pattern = "~/"
         end
 
-        if tilde_start then
-            query_input = input:sub(tilde_start)
+        -- Check for // triggers
+        for pos in input:gmatch("()//") do
+            trigger_pos = pos
+            trigger_pattern = "//"
         end
 
-        -- Update display_input only when query differs from input
-        -- local display_input = query_input
-        -- vim.notify(tostring(tilde_start), vim.log.levels.INFO)
-        if query_input ~= input and tilde_start > 1 then
-            display_input = input:sub(1, tilde_start - 1)
+        query_input = input
+        if trigger_pos then
+            query_input = trigger_pattern == "~/" and input:sub(trigger_pos) or input:sub(trigger_pos + 1)
+            display_input = input:sub(1, trigger_pattern == "~/" and trigger_pos - 1 or trigger_pos)
         else
             display_input = ""
         end
@@ -269,8 +274,7 @@ function M.open(opts)
     local keymap_opts = { buffer = buf, noremap = true, silent = true, nowait = true }
 
     vim.keymap.set("n", "<CR>", function()
-        local input = prompt:get_input()
-        local result = #input > 0 and input or ""
+        local result = #query_input > 0 and query_input or ""
 
         -- In cases where the candidate is prefered, try to select it if present, otherwise return the input
         if prefer_candidate == true and #current_matches >= 1 then
@@ -405,7 +409,6 @@ function M.open(opts)
     vim.keymap.set("n", "<C-l>", function()
         if #current_matches == 0 then return end
 
-        local input = prompt:get_input()
         local choice = Completion.get_value(current_matches[1])
         prompt:set_input(choice)
 

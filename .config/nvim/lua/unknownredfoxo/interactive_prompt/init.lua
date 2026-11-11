@@ -57,7 +57,8 @@ end
 function M.select_file(opts)
     opts = opts or {}
 
-    local initial_dir = vim.fn.getcwd() .. "/"
+    local initial_dir = vim.fn.getcwd()
+    if initial_dir:sub(-1) ~= "/" then initial_dir = initial_dir .. "/" end
     local display_dir = to_tilde_path(initial_dir)
 
     ui.open({
