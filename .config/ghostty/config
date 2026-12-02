@@ -2,7 +2,10 @@
 ## name: duskfox
 ## upstream: https://github.com/edeneast/nightfox.nvim/raw/main/extra/duskfox/duskfox.ghostty
 
-font-family = FiraCode Nerd Font Mono
+font-family = Iosevka NFM
+font-feature = -calt, -liga, -dlig
+adjust-cell-height = 10%
+adjust-cell-width = 10%
 
 background = #232136
 foreground = #e0def4

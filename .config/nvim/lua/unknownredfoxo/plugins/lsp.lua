@@ -111,6 +111,27 @@ return {
                 ensure_installed = {},
                 automatic_installation = false,
             })
+
+            vim.api.nvim_create_autocmd("LspAttach", {
+                callback = function(args)
+                    local client = vim.lsp.get_client_by_id(args.data.client_id)
+                    if client and client.name == "clangd" then
+                        local st = client.server_capabilities.semanticTokensProvider
+                        if st and st.legend then
+                            for i, t in ipairs(st.legend.tokenTypes) do
+                                if t == "macro" then
+                                    st.legend.tokenTypes[i] = "_ignored_macro"
+                                end
+                            end
+                        end
+                        vim.lsp.semantic_tokens.enable(false)
+                        vim.lsp.semantic_tokens.enable(true)
+                        -- vim.lsp.semantic_tokens.stop(client.id, args.buf)
+                        -- vim.lsp.semantic_tokens.start(args.buf, client.id)
+                    end
+                end,
+            })
         end,
     },
 }
+
