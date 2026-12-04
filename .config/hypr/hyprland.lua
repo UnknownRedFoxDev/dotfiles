@@ -29,7 +29,7 @@ hl.monitor({
 
 -- require("hyprland_locals")
 -- Set programs that you use
-local terminal    = "ghostty"
+local terminal    = "kitty"
 local fileManager = "nautilus"
 -- local fileManager = "hyprfm >/dev/null 2>/dev/null"
 local menu        = "pgrep rofi && killall rofi || rofi -show run"
@@ -109,7 +109,7 @@ hl.config({
 
     decoration = {
         rounding       = 0,
-        rounding_power = 0,
+        rounding_power = 1,
 
         -- Change transparency of focused and unfocused windows
         active_opacity   = 1.0,

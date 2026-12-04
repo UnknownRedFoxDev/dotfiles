@@ -163,6 +163,11 @@ function M.create_custom_buffer(buf_name, delete_prev_win_instance, delete_prev_
     if delete_prev_buf_instance == true then
         M.delete_buffer(buf_name)
     end
+
+    if target_buf == nil then
+        target_buf = M.create_and_configure_buffer();
+    end
+
     return target_win, target_buf
 end
 

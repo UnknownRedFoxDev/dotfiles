@@ -2,7 +2,8 @@ vim.api.nvim_create_autocmd("TextYankPost", {
     desc = "",
     group = vim.api.nvim_create_augroup("kickstart_highlight-yank", { clear = true }),
     callback = function()
-        vim.highlight.on_yank()
+        vim.hl.hl_op()
+        -- vim.highlight.on_yank()
     end,
 })
 vim.api.nvim_create_autocmd("BufWritePre", {

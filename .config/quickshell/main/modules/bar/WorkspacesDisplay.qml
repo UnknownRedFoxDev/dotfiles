@@ -70,7 +70,9 @@ Rectangle {
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
                     onClicked: {
-                        Hyprland.dispatch(`workspace ${dot.modelData}`);
+                        onClicked: {
+                            Hyprland.dispatch(`hl.dsp.focus({ workspace = ${dot.modelData} })`);
+                        }
                     }
                 }
             }

@@ -66,6 +66,7 @@ function M.select_file(opts)
         candidates = file_provider.get_candidates,
         show_no_matches = true,
         default_input = display_dir,
+        relative_pathing = true,
         prefer_candidate = false,
         on_submit = function(choice)
             if choice and choice ~= "" then
@@ -139,7 +140,8 @@ function M.man_page(opts)
                 local buf_name = "*Man " .. choice .. "*"
                 local man_cmd = string.format("man %s | col -b", vim.fn.shellescape(choice))
 
-                -- Create buffer
+                buffers.delete_buffer(buf_name)
+
                 local buf = vim.api.nvim_create_buf(false, true)
                 vim.api.nvim_buf_set_name(buf, buf_name)
                 vim.bo[buf].buftype = "nofile"

@@ -12,6 +12,7 @@ function M.open(opts)
     local default_input = opts.default_input or ""
     local label = opts.prompt or "Select: "
     local blink_timer = vim.uv.new_timer()
+    local relative_path_checking = opts.relative_pathing or false
 
     local cursor_visible = true
     local got_cleaned = false
@@ -114,27 +115,32 @@ function M.open(opts)
         local input = prompt:get_input()
         local cursor_pos = prompt:get_cursor()
 
-        -- Find the last ~ or ~/ for query truncation
-        local trigger_pos = nil
-        local trigger_pattern = nil
+        if relative_path_checking then
+            -- Find the last ~ or ~/ for query truncation
+            local trigger_pos = nil
+            local trigger_pattern = nil
 
-        -- Check for ~/ triggers
-        for pos in input:gmatch("()~[/]?") do
-            trigger_pos = pos
-            trigger_pattern = "~/"
-        end
+            -- Check for ~/ triggers
+            for pos in input:gmatch("()~[/]?") do
+                trigger_pos = pos
+                trigger_pattern = "~/"
+            end
 
-        -- Check for // triggers
-        for pos in input:gmatch("()//") do
-            trigger_pos = pos
-            trigger_pattern = "//"
-        end
+            -- Check for // triggers
+            for pos in input:gmatch("()//") do
+                trigger_pos = pos
+                trigger_pattern = "//"
+            end
 
-        query_input = input
-        if trigger_pos then
-            query_input = trigger_pattern == "~/" and input:sub(trigger_pos) or input:sub(trigger_pos + 1)
-            display_input = input:sub(1, trigger_pattern == "~/" and trigger_pos - 1 or trigger_pos)
+            query_input = input
+            if trigger_pos then
+                query_input = trigger_pattern == "~/" and input:sub(trigger_pos) or input:sub(trigger_pos + 1)
+                display_input = input:sub(1, trigger_pattern == "~/" and trigger_pos - 1 or trigger_pos)
+            else
+                display_input = ""
+            end
         else
+            query_input = input
             display_input = ""
         end
 
