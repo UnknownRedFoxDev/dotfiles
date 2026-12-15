@@ -18,3 +18,4 @@
 !/.output_cwd_tasks.sh
 !/test.sh
 !/tmux-sessionizer.sh
+/.config/nvim/lazy-lock.json
