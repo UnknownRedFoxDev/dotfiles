@@ -30,8 +30,8 @@ hl.monitor({
 -- require("hyprland_locals")
 -- Set programs that you use
 local terminal    = "kitty"
-local fileManager = "nautilus"
--- local fileManager = "hyprfm >/dev/null 2>/dev/null"
+-- local fileManager = "nautilus"
+local fileManager = "~/opt/hyprFM/build/packages/HyprFM-v0.7.1-3-g21dcdc3-x86_64.AppImage >/dev/null 2>/dev/null"
 local menu        = "pgrep rofi && killall rofi || rofi -show run"
 local zooming     = "zoomer @>/dev/null"
 -- local menu        = "hyprlauncher"
@@ -272,7 +272,7 @@ hl.bind(mainMod .. " + V", hl.dsp.window.float({ action = "toggle" }))
 hl.bind(mainMod .. " + R", hl.dsp.exec_cmd(menu))
 -- hl.bind(mainMod .. " + P", hl.dsp.window.pseudo())
 hl.bind(mainMod .. " + J", hl.dsp.layout("togglesplit"))    -- dwindle only
-hl.bind(mainMod .. " + L", hl.dsp.exec_cmd("blazinlock -s"))
+hl.bind(mainMod .. " + L", hl.dsp.exec_cmd("hyprlock"))
 hl.bind(mainMod .. " + equal", hl.dsp.exec_cmd("hyprctl keyword cursor:zoom_factor $(awk \"BEGIN {print $(hyprctl getoption cursor:zoom_factor | grep 'float:' | awk '{print $2}') + 0.5}\")"))
 hl.bind(mainMod .. " + minus", hl.dsp.exec_cmd("hyprctl keyword cursor:zoom_factor $(awk \"BEGIN {print $(hyprctl getoption cursor:zoom_factor | grep 'float:' | awk '{print $2}') - 0.5}\")"))
 hl.bind(mainMod .. " + SHIFT + P", hl.dsp.exec_cmd("hyprpicker | wl-copy"))
