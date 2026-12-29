@@ -1,5 +1,5 @@
-# Alt-e only fullscreen window below others
+# Alt-w only fullscreen window below others
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 100
 - TAGS: buffer,fixme

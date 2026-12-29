@@ -1,6 +1,6 @@
 # Make IP scale when there is more text that what can be displayed
 
-- STATUS: CLOSE
+- STATUS: CLOSED
 - PRIORITY: 100
 - TAGS: IP,feature
 

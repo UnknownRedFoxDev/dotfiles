@@ -724,12 +724,10 @@ function FindFirstError()
 end
 
 function SwitchSplitToMain()
-    local current_buf = vim.api.nvim_get_current_buf()
     local current_win = vim.api.nvim_get_current_win()
-    vim.cmd("wincmd k");
-    local target_win = vim.api.nvim_get_current_win()
-    if target_win ~= current_win then
-        vim.api.nvim_win_set_buf(target_win, current_buf)
-        vim.api.nvim_win_close(current_win, true)
+    for _, win in ipairs(vim.api.nvim_list_wins()) do
+        if win ~= current_win then
+            vim.api.nvim_win_close(win, true)
+        end
     end
 end
