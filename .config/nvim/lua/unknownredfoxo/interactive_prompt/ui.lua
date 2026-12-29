@@ -6,6 +6,8 @@ local candidates_provider
 vim.api.nvim_set_hl(0, "InteractivePromptCursor", { default = true, reverse = true })
 
 function M.open(opts)
+
+    -- Variable init
     opts = opts or {}
     local prefer_candidate = opts.prefer_candidate or false
     local show_no_matches = opts.show_no_matches or false
@@ -20,11 +22,10 @@ function M.open(opts)
     local og_timeoutlen = vim.o.timeoutlen
     local completion_str = ""
 
-    vim.o.timeout = false
-
     local ns_id = vim.api.nvim_create_namespace("InteractivePromptUI")
     local cursor_ns_id = vim.api.nvim_create_namespace("InteractivePromptCursorBlink")
 
+    vim.o.timeout = false
 
     if type(opts.candidates) == "function" then
         candidates_provider = opts.candidates
@@ -37,12 +38,15 @@ function M.open(opts)
     vim.bo[buf].buftype = "nofile"
     vim.bo[buf].bufhidden = "wipe"
 
+    local win_width = vim.o.columns
+    local win_height = 1
+
     local win = vim.api.nvim_open_win(buf, true, {
         relative = "editor",
         row = vim.o.lines - 1,
         col = 2,
-        width = vim.o.columns - 4,
-        height = 1,
+        width = win_width,
+        height = win_height,
         style = "minimal",
         border = "rounded",
     })
@@ -109,8 +113,35 @@ function M.open(opts)
         end
     end
 
-    local display_input = ""
-    local query_input = ""
+    local function update_win_height(window, text_size, init_width, full_width)
+        -- (143 - 166) / 188 ~ ceil(-0.09) + 1 = 1
+        -- (166 - 166) / 188 ~ ceil(0) + 1 = 1
+        -- (164 - 166) / 188 ~ ceil(1.01) + 1 = 2
+        -- local new_height = math.ceil((text_size - init_width) / full_width) + 1
+        --
+        -- new_height = math.max(1, math.min(new_height, vim.o.lines - 4))
+        -- if new_height ~= vim.api.nvim_win_get_height(window) then
+        --     vim.api.nvim_win_set_config(window, { height = new_height })
+        -- end
+        -- /////////////////////////////////////////////
+        local new_height
+        local text_len = text_size
+        local max_width = init_width
+
+        if text_len <= max_width then
+            new_height = 1
+        else
+            new_height = math.ceil((text_len - max_width) / full_width) + 1
+        end
+
+        new_height = math.max(1, math.min(new_height, vim.o.lines - 4))
+
+        local current = vim.api.nvim_win_get_height(window)
+        if new_height ~= current then
+            vim.api.nvim_win_set_config(window, { height = new_height })
+        end
+    end
+
     local function render(override_matches)
         local input = prompt:get_input()
         local cursor_pos = prompt:get_cursor()
@@ -214,6 +245,7 @@ function M.open(opts)
 
         -- [Label] [User input] [candidate(s)]
         -- local inline_display = label .. input .. " " .. completion_str
+        local width_reduced  = win_width-(#label+#display_input+#completion_str+2) -- extra spaces within query_input
         local inline_display = label .. display_input .. query_input .. completion_str
         update(inline_display)
 
@@ -246,6 +278,7 @@ function M.open(opts)
 
         -- Cursor
         render_cursor()
+        update_win_height(win, #query_input, width_reduced, win_width)
     end
 
     blink_timer:start(500, 500, function()

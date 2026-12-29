@@ -1,0 +1,6 @@
+fixme , bug or behavior that needs to be fix, that is both unintended and unwanted
+bug , a behavior that is unwanted
+buffer , relates to neovim's buffer features in some way or capacity
+IP , relates to the Interactive Prompt feature located at ./lua/unknownredfoxo/interactive_prompt
+idea , possible behavior to implementation
+feature , behavior to be implemented
