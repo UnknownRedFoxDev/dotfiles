@@ -454,13 +454,16 @@ function M.open(opts)
         render()
     end, keymap_opts)
 
-    vim.keymap.set("n", "<C-v>", function()
+    local function paste_clipboard()
         local clipboard = vim.fn.getreg('+')
         if clipboard and clipboard ~= "" then
+            clipboard = clipboard:gsub("\r\n", "\n"):gsub("[\r\n]", " ")
             prompt:insert(clipboard)
             render()
         end
-    end, keymap_opts)
+    end
+
+    vim.keymap.set("n", "<C-v>", paste_clipboard, keymap_opts)
 
     for i = 32, 126 do
         local char = string.char(i)

@@ -29,6 +29,7 @@ function Prompt:get_cursor()
 end
 
 function Prompt:insert(text)
+    text = text:gsub("[\n\r]", " ")
     local head = self.input:sub(1, self.cursor)
     local tail = self.input:sub(self.cursor + 1)
 
