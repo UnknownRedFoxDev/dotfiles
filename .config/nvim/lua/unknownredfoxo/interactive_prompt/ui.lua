@@ -451,9 +451,7 @@ function M.open(opts)
         local choice = Completion.get_value(current_matches[1])
         prompt:set_input(choice)
 
-        if choice:sub(-1) == "/" then
-            render()
-        end
+        render()
     end, keymap_opts)
 
     vim.keymap.set("n", "<C-v>", function()
