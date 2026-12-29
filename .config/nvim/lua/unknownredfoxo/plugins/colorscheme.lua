@@ -41,8 +41,8 @@ return {
                         -- operators, punctuation, misc
                         "Operator",
                         "Delimiter",
-                        "Special",
-                        "SpecialChar",
+                        -- "Special",
+                        -- "SpecialChar",
                         "Underlined",
                         "Label",
                         "Debug",

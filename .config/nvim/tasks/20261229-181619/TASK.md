@@ -1,6 +1,6 @@
 # Buffer IP fails to display display_name correctly
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 100
 - TAGS: fixme,IP,buffer
 
@@ -42,3 +42,11 @@ resolve_forking_path :: (path_a: String, path_b: String) -> (res_a: String, res_
     return (resolved_path_a, resolved_path_b, found_fork)
 }
 ```
+
+---
+
+Fix: AI made it real and "kinda" based. I mean, it's really cool once I got to understand the thing.
+     For each buffer, you take its full path and split it by '/' into parts.
+     You group each buffer path by their basename, that is, the last item in the parts.
+     For each group, and each items of said group, look at the combined parts by a suffix that increments.
+     Compare two different combined parts and if they fork, you find the minimal suffix and add that combined part to the current item.

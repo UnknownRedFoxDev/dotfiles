@@ -6,4 +6,4 @@
 
 ---
 
-Fix: added to vim.b[curr_buf] the buf_cwd attribut (literally `vim.b[curr_buf].buf_cwd`) and looked for it in cwd.lua
+Fix: added to vim.b\[curr_buf\] the buf_cwd attribut (literally `vim.b[curr_buf].buf_cwd`) and looked for it in cwd.lua

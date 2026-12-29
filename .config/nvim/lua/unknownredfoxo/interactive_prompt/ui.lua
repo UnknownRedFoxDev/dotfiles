@@ -254,7 +254,7 @@ function M.open(opts)
 
         -- Label
         -- Bold Purple-ish with Nightfox's duskfox theme
-        vim.api.nvim_buf_add_highlight(buf, ns_id, "Special", 0, 0, #label)
+        vim.api.nvim_buf_add_highlight(buf, ns_id, "Special", 0, 0, #label-1)
 
         -- Typed Input
         local input_start = #label
