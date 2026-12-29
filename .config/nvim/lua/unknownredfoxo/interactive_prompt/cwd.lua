@@ -3,6 +3,9 @@ local M = {}
 function M.get_buffer_directory(buf)
     buf = buf or vim.api.nvim_get_current_buf()
 
+    local stored_cwd = vim.b[buf].buf_cwd
+    if stored_cwd then return stored_cwd end
+
     local buftype = vim.bo[buf].buftype
     if buftype ~= "" then return nil end
 

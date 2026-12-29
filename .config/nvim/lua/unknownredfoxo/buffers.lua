@@ -95,9 +95,6 @@ function M.create_and_configure_buffer(opts)
     opts = opts or {}
     local buf = vim.api.nvim_create_buf(true, true)
     if buf then
-        vim.api.nvim_win_set_buf(0, buf)
-
-        -- To add more in the future
         vim.bo[buf].buftype = opts.buftype or 'nofile'
     end
     return buf
@@ -133,6 +130,14 @@ function M.find_window_and_buffer(buf_name)
     return nil, nil
 end
 
+--- Find a window that has a buffer with the given name pattern
+---@param buf_name string
+---@return number? win Window number if found
+function M.get_window_by_buf_name(buf_name)
+    local win, _ = M.find_window_and_buffer(buf_name)
+    return win
+end
+
 --- Delete a buffer by name pattern
 ---@param buf_name string
 function M.delete_buffer(buf_name)
@@ -145,35 +150,34 @@ function M.delete_buffer(buf_name)
     end
 end
 
-
-function M.create_custom_buffer(buf_name, delete_prev_win_instance, delete_prev_buf_instance, split_size)
-    local target_win = nil
-    local target_buf = nil
+function M.create_custom_buffer(buf_name, reuse_current_window, delete_prev_buf_instance, split_size)
     split_size = split_size or 16
 
-    target_win, target_buf = M.find_window_and_buffer(buf_name)
-
-    if delete_prev_win_instance == true then
-        if #vim.api.nvim_list_wins() > 1 and target_win then
-            vim.api.nvim_win_close(target_win, true)
+    if reuse_current_window == true then
+        local old_buf = vim.api.nvim_get_current_buf()
+        local new_buf = M.create_and_configure_buffer()
+        vim.api.nvim_win_set_buf(0, new_buf)
+        if old_buf ~= new_buf then
+            vim.api.nvim_buf_delete(old_buf, { force = true })
         end
-        vim.cmd(string.format("botright %dsplit", split_size))
+        return new_buf
     end
 
-    if delete_prev_buf_instance == true then
+    local target_win = M.get_window_by_buf_name(buf_name)
+    if target_win then
+        vim.api.nvim_win_close(target_win, true)
+    end
+    vim.cmd(string.format("botright %dsplit", split_size))
+
+    if delete_prev_buf_instance then
         M.delete_buffer(buf_name)
     end
 
-    if target_buf == nil then
-        target_buf = M.create_and_configure_buffer();
-    end
-
-    return target_win, target_buf
+    local new_buf = M.create_and_configure_buffer()
+    vim.api.nvim_win_set_buf(0, new_buf)
+    return new_buf
 end
-
-function M.create_command_buffer(cmd, buf_name)
-    local target_win, target_buf = M.create_custom_buffer(buf_name, true, true)
-
+function M.wrap_cmd(cmd, buf_name)
     local cwd = vim.uv.cwd()
     local header = build_header(cmd, cwd)
 
@@ -181,11 +185,12 @@ function M.create_command_buffer(cmd, buf_name)
     return wrapped_cmd
 end
 
-function M.execute_command_buffer(wrapped_cmd, buf_name)
-    local current_buf = M.create_and_configure_buffer()
-    if current_buf then
-        vim.api.nvim_win_set_buf(0, current_buf)
+function M.execute_command_buffer(cmd, wrapped_cmd, buf_name)
+    local curr_buf = vim.api.nvim_get_current_buf()
+    local reuse_curr_win = (vim.b[curr_buf].cmd_ran ~= nil)
+    curr_buf = M.create_custom_buffer(buf_name, reuse_curr_win, true)
 
+    if curr_buf then
         local start_time = vim.uv.hrtime()
         vim.fn.jobstart(wrapped_cmd, {
             term = true,
@@ -199,23 +204,25 @@ function M.execute_command_buffer(wrapped_cmd, buf_name)
                 local full_msg = build_status_message(exit_code, duration_str)
 
                 vim.defer_fn(function()
-                    if not vim.api.nvim_buf_is_valid(current_buf) then return end
+                    if not vim.api.nvim_buf_is_valid(curr_buf) then return end
 
-                    vim.bo[current_buf].modifiable = true
+                    vim.bo[curr_buf].modifiable = true
 
-                    local last_content_line = M.find_last_content_line(current_buf)
-                    replace_exit_message(current_buf, last_content_line + 1, full_msg)
+                    local last_content_line = M.find_last_content_line(curr_buf)
+                    replace_exit_message(curr_buf, last_content_line + 1, full_msg)
 
-                    apply_status_highlighting(current_buf, last_content_line + 2, exit_code, status_text)
+                    apply_status_highlighting(curr_buf, last_content_line + 2, exit_code, status_text)
 
-                    vim.bo[current_buf].modifiable = false
+                    vim.bo[curr_buf].modifiable = false
 
-                    scroll_windows_to_bottom(current_buf)
+                    scroll_windows_to_bottom(curr_buf)
                 end, 5)
             end,
         })
 
-        vim.api.nvim_buf_set_name(current_buf, buf_name)
+        vim.api.nvim_buf_set_name(curr_buf, buf_name)
+        vim.b[curr_buf].buf_cwd = vim.uv.cwd()
+        vim.b[curr_buf].cmd_ran = cmd
         vim.cmd("normal! G")
     end
 end

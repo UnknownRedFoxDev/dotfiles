@@ -35,18 +35,18 @@ function M.select_executable(opts)
         candidates = executable.get_candidates,
         history = _G.run_command_history,
         prefer_candidate = true,
-        on_submit = function(choice)
-            if choice and choice ~= "" then
-                if choice:match("^grep%s") and not choice:match("%-%-color") then
-                    choice = choice:gsub("^grep", "grep --color=always")
+        on_submit = function(command)
+            if command and command ~= "" then
+                if command:match("^grep%s") and not command:match("%-%-color") then
+                    command = command:gsub("^grep", "grep --color=always")
                 end
 
-                _G.last_command_ran = choice
+                _G.last_command_ran = command
 
                 local buf_name = "*Run Output*"
-                local wrapped_choice = buffers.create_command_buffer(choice, buf_name)
+                local wrapped_choice = buffers.wrap_cmd(command, buf_name)
 
-                buffers.execute_command_buffer(wrapped_choice, buf_name)
+                buffers.execute_command_buffer(command, wrapped_choice, buf_name)
             end
         end,
     })
