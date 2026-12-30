@@ -38,6 +38,60 @@ vim.api.nvim_create_autocmd("WinLeave", {
   end,
 })
 
+vim.api.nvim_clear_autocmds({ group = "nvim.terminal", event = "TermClose" })
+local exitmsg_ns = vim.api.nvim_create_namespace("custom_termClose")
+
+vim.api.nvim_create_autocmd("TermClose", {
+    callback = function (ev)
+        if not vim.api.nvim_buf_is_valid(ev.buf) then return end
+        if vim.bo[ev.buf].buftype ~= "terminal" then return end
+
+        local exit_code = vim.v.event.status
+        local prefix = "Process "
+        local status_text = (exit_code == 0) and "finished" or "exited abnormally"
+        local join_status = " with code "
+        local date = " at " .. os.date("%H:%M:%S %Y-%m-%d")
+        local duration_str = ""
+
+        local start_time = vim.b[ev.buf].start_time
+        if start_time ~= nil then
+            local elapsed_ms = (vim.uv.hrtime() - start_time) / 1e6
+            local duration
+            if elapsed_ms >= 1000 then
+                duration = string.format("%.2fs", elapsed_ms / 1000)
+            else
+                duration = string.format("%dms", math.floor(elapsed_ms))
+            end
+            duration_str = ", duration: " .. duration
+        end
+
+        if exit_code == 0 then
+            vim.api.nvim_buf_set_extmark(ev.buf, exitmsg_ns, ev.data.pos, 0, {
+                virt_text = {
+                    {prefix, "Normal"},
+                    {status_text, "DiagnosticOk"},
+                    {date, "Normal"},
+                    {duration_str, "Normal"},
+                },
+                virt_text_pos = "overlay",
+            })
+        else
+            vim.api.nvim_buf_set_extmark(ev.buf, exitmsg_ns, ev.data.pos, 0, {
+                virt_text = {
+                    {prefix, "Normal"},
+                    {status_text, "DiagnosticError"},
+                    {join_status, "Normal"},
+                    {tostring(exit_code), "DiagnosticError"},
+                    {date, "Normal"},
+                    {duration_str, "Normal"},
+                },
+                virt_text_pos = "overlay",
+            })
+        end
+    end,
+})
+
+
 local utils = require("unknownredfoxo.utils")
 vim.api.nvim_create_user_command("FindTask",            utils.tasks.findTaskByHUID, {})
 vim.api.nvim_create_user_command("CopyHuidToClipboard", utils.tasks.copyHuidToClipboard, {})

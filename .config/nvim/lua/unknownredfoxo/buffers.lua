@@ -173,73 +173,12 @@ function M.wrap_cmd(cmd, buf_name)
 end
 
 local function run_term_cmd(curr_buf, wrapped_cmd)
-    local start_time = vim.uv.hrtime()
     vim.fn.jobstart(wrapped_cmd, {
         term = true,
-        on_exit = function(_, exit_code, _)
-            local elapsed_ns = vim.uv.hrtime() - start_time
-            local duration_str = format_elapsed_time(elapsed_ns)
-
-            local prefix = "Process "
-            local status_text = (exit_code == 0) and "finished" or "exited abnormally"
-            local full_status = (exit_code == 0) and status_text or (status_text .. " with code " .. tostring(exit_code))
-            local full_msg = build_status_message(exit_code, duration_str)
-
+        on_exit = function(_, _, _)
             vim.defer_fn(function()
-                if not vim.api.nvim_buf_is_valid(curr_buf) then return end
-
-                vim.bo[curr_buf].modifiable = true
-
-                local last_content_line = M.find_last_content_line(curr_buf)
-                replace_exit_message(curr_buf, last_content_line + 1, full_msg)
-
-                apply_status_highlighting(curr_buf, last_content_line + 2, exit_code, status_text)
-
-                vim.bo[curr_buf].modifiable = false
-
                 scroll_windows_to_bottom(curr_buf)
             end, 5)
-        end,
-    })
-end
-
-local function run_buf_cmd(curr_buf, wrapped_cmd, buf_name)
-    local start_time = vim.uv.hrtime()
-    vim.fn.jobstart(wrapped_cmd, {
-        term = true,
-        on_exit = function(_, exit_code, _)
-            local elapsed_ns = vim.uv.hrtime() - start_time
-            local duration_str = format_elapsed_time(elapsed_ns)
-            local prefix = "Process "
-            local status_text = (exit_code == 0) and "finished" or "exited abnormally"
-            local full_status = (exit_code == 0) and status_text or (status_text .. " with code " .. tostring(exit_code))
-
-            if not vim.api.nvim_buf_is_valid(curr_buf) then return end
-
-            -- Capture terminal output
-            local last_content_line = M.find_last_content_line(curr_buf)
-            local lines = vim.api.nvim_buf_get_lines(curr_buf, 0, last_content_line+1, false)
-
-            -- Create replacement buffer
-            local new_buf = vim.api.nvim_create_buf(true, true)
-            vim.bo[new_buf].buftype = "nofile"
-            vim.bo[new_buf].modifiable = true
-
-            table.insert(lines, "")
-            table.insert(lines, prefix .. full_status .. " at " .. os.date("%H:%M:%S %Y-%m-%d") .. ", duration: " .. duration_str)
-            vim.api.nvim_buf_set_lines(new_buf, 0, -1, false, lines)
-            apply_status_highlighting(new_buf, last_content_line+1, exit_code, status_text)
-
-            vim.bo[new_buf].modifiable = false
-
-            vim.api.nvim_win_set_buf(0, new_buf)
-
-            vim.api.nvim_buf_delete(curr_buf, { force = true })
-            vim.api.nvim_buf_set_name(new_buf, buf_name)
-            vim.b[new_buf].buf_cwd = vim.uv.cwd()
-            vim.b[new_buf].cmd_ran = cmd
-
-            scroll_windows_to_bottom(new_buf)
         end,
     })
 end
@@ -251,7 +190,7 @@ function M.execute_command_buffer(cmd, wrapped_cmd, buf_name)
     curr_buf = M.create_custom_buffer(buf_name, reuse_curr_win, true)
 
     if curr_buf then
-        -- run_buf_cmd(curr_buf, wrapped_cmd, buf_name)
+        vim.b[curr_buf].start_time = vim.uv.hrtime()
         run_term_cmd(curr_buf, wrapped_cmd)
 
         if reuse_curr_win == true then
