@@ -40,16 +40,6 @@ return {
             signature = { enabled = true },
         },
     },
-    -- { -- optional cmp completion source for require statements and module annotations
-    --     "hrsh7th/nvim-cmp",
-    --     opts = function(_, opts)
-    --         opts.sources = opts.sources or {}
-    --         table.insert(opts.sources, {
-    --             name = "lazydev",
-    --             group_index = 0, -- set group index to 0 to skip loading LuaLS completions
-    --         })
-    --     end,
-    -- },
     {
         'neovim/nvim-lspconfig',
         dependencies = {
@@ -67,7 +57,6 @@ return {
             },
             { 'mason-org/mason-lspconfig.nvim' },
             { 'WhoIsSethDaniel/mason-tool-installer.nvim' },
-            -- { 'j-hui/fidget.nvim', },
             { 'saghen/blink.cmp' },
         },
         config = function()
@@ -126,8 +115,6 @@ return {
                         end
                         vim.lsp.semantic_tokens.enable(false)
                         vim.lsp.semantic_tokens.enable(true)
-                        -- vim.lsp.semantic_tokens.stop(client.id, args.buf)
-                        -- vim.lsp.semantic_tokens.start(args.buf, client.id)
                     end
                 end,
             })

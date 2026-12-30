@@ -20,13 +20,6 @@ return {
                         -- numbers, booleans, constants
                         "Number",
                         "Float",
-                        --"Boolean",
-                        --"Constant",
-                        --"@number",
-                        --"@float",
-                        --"@boolean",
-                        --"@constant",
-                        --"@constant.builtin",
 
                         -- variables, parameters, arguments (the cyan)
                         "Identifier",
@@ -41,8 +34,6 @@ return {
                         -- operators, punctuation, misc
                         "Operator",
                         "Delimiter",
-                        -- "Special",
-                        -- "SpecialChar",
                         "Underlined",
                         "Label",
                         "Debug",
@@ -69,8 +60,6 @@ return {
                         "@lsp.type.enum",
                         "@lsp.type.enumMember",
                         "cErrInParen",
-                        -- the <string.h> part of includes (legacy regex syntax group)
-                        -- "cString",
                     }
                     for _, group in ipairs(plain) do
                         vim.api.nvim_set_hl(0, group, { link = "Normal" })
@@ -86,8 +75,6 @@ return {
                         vim.api.nvim_set_hl(0, group, { link = "Type" })
                     end
 
-                    -- typedef/struct/static/const are keywords
-                    -- for _, group in ipairs({ "Typedef", "StorageClass", "@type.qualifier", "cTypedef", "cStructure", "@lsp.type.type", "@lsp.type.class", "@lsp.type.enum", }) do
                     for _, group in ipairs({ "Typedef", "StorageClass", "@type.qualifier", "cTypedef", "cStructure" }) do
                         vim.api.nvim_set_hl(0, group, { link = "Keyword" })
                     end
