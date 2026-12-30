@@ -5,20 +5,8 @@ local M = {}
 ---@param cwd string
 ---@return string
 local function build_header(cmd, cwd)
-    return string.format(
-        "printf '-*- mode: command; default-directory: \"%%s\" -*-\\nProcess started at %%s\\n\\n%%s\\n'; %s",
-        cmd
-    )
+    return "printf '-*- mode: command; default-directory: \"" .. cwd .. "\" -*-\\nProcess started at " .. os.date("%Y-%m-%d %H:%M:%S") .. "\\n\\n" .. cmd .. "\\n'; " .. cmd
 end
-
---- Wrap command with shell
----@param cmd string
----@return string
-local function wrap_with_shell(cmd)
-    local shell = vim.o.shell
-    return string.format("%s -c %s", shell, vim.fn.shellescape(cmd))
-end
-
 --- Format elapsed time
 ---@param elapsed_ns number
 ---@return string
@@ -180,9 +168,80 @@ end
 function M.wrap_cmd(cmd, buf_name)
     local cwd = vim.uv.cwd()
     local header = build_header(cmd, cwd)
-
-    local wrapped_cmd = string.format("%s -c %s", vim.o.shell, vim.fn.shellescape(string.format(header, cwd, os.date("%Y-%m-%d %H:%M:%S"), cmd)))
+    local wrapped_cmd = string.format("%s -c %s", vim.o.shell, vim.fn.shellescape(header))
     return wrapped_cmd
+end
+
+local function run_term_cmd(curr_buf, wrapped_cmd)
+    local start_time = vim.uv.hrtime()
+    vim.fn.jobstart(wrapped_cmd, {
+        term = true,
+        on_exit = function(_, exit_code, _)
+            local elapsed_ns = vim.uv.hrtime() - start_time
+            local duration_str = format_elapsed_time(elapsed_ns)
+
+            local prefix = "Process "
+            local status_text = (exit_code == 0) and "finished" or "exited abnormally"
+            local full_status = (exit_code == 0) and status_text or (status_text .. " with code " .. tostring(exit_code))
+            local full_msg = build_status_message(exit_code, duration_str)
+
+            vim.defer_fn(function()
+                if not vim.api.nvim_buf_is_valid(curr_buf) then return end
+
+                vim.bo[curr_buf].modifiable = true
+
+                local last_content_line = M.find_last_content_line(curr_buf)
+                replace_exit_message(curr_buf, last_content_line + 1, full_msg)
+
+                apply_status_highlighting(curr_buf, last_content_line + 2, exit_code, status_text)
+
+                vim.bo[curr_buf].modifiable = false
+
+                scroll_windows_to_bottom(curr_buf)
+            end, 5)
+        end,
+    })
+end
+
+local function run_buf_cmd(curr_buf, wrapped_cmd, buf_name)
+    local start_time = vim.uv.hrtime()
+    vim.fn.jobstart(wrapped_cmd, {
+        term = true,
+        on_exit = function(_, exit_code, _)
+            local elapsed_ns = vim.uv.hrtime() - start_time
+            local duration_str = format_elapsed_time(elapsed_ns)
+            local prefix = "Process "
+            local status_text = (exit_code == 0) and "finished" or "exited abnormally"
+            local full_status = (exit_code == 0) and status_text or (status_text .. " with code " .. tostring(exit_code))
+
+            if not vim.api.nvim_buf_is_valid(curr_buf) then return end
+
+            -- Capture terminal output
+            local last_content_line = M.find_last_content_line(curr_buf)
+            local lines = vim.api.nvim_buf_get_lines(curr_buf, 0, last_content_line+1, false)
+
+            -- Create replacement buffer
+            local new_buf = vim.api.nvim_create_buf(true, true)
+            vim.bo[new_buf].buftype = "nofile"
+            vim.bo[new_buf].modifiable = true
+
+            table.insert(lines, "")
+            table.insert(lines, prefix .. full_status .. " at " .. os.date("%H:%M:%S %Y-%m-%d") .. ", duration: " .. duration_str)
+            vim.api.nvim_buf_set_lines(new_buf, 0, -1, false, lines)
+            apply_status_highlighting(new_buf, last_content_line+1, exit_code, status_text)
+
+            vim.bo[new_buf].modifiable = false
+
+            vim.api.nvim_win_set_buf(0, new_buf)
+
+            vim.api.nvim_buf_delete(curr_buf, { force = true })
+            vim.api.nvim_buf_set_name(new_buf, buf_name)
+            vim.b[new_buf].buf_cwd = vim.uv.cwd()
+            vim.b[new_buf].cmd_ran = cmd
+
+            scroll_windows_to_bottom(new_buf)
+        end,
+    })
 end
 
 function M.execute_command_buffer(cmd, wrapped_cmd, buf_name)
@@ -191,34 +250,8 @@ function M.execute_command_buffer(cmd, wrapped_cmd, buf_name)
     curr_buf = M.create_custom_buffer(buf_name, reuse_curr_win, true)
 
     if curr_buf then
-        local start_time = vim.uv.hrtime()
-        vim.fn.jobstart(wrapped_cmd, {
-            term = true,
-            on_exit = function(_, exit_code, _)
-                local elapsed_ns = vim.uv.hrtime() - start_time
-                local duration_str = format_elapsed_time(elapsed_ns)
-
-                local prefix = "Process "
-                local status_text = (exit_code == 0) and "finished" or "exited abnormally"
-                local full_status = (exit_code == 0) and status_text or (status_text .. " with code " .. tostring(exit_code))
-                local full_msg = build_status_message(exit_code, duration_str)
-
-                vim.defer_fn(function()
-                    if not vim.api.nvim_buf_is_valid(curr_buf) then return end
-
-                    vim.bo[curr_buf].modifiable = true
-
-                    local last_content_line = M.find_last_content_line(curr_buf)
-                    replace_exit_message(curr_buf, last_content_line + 1, full_msg)
-
-                    apply_status_highlighting(curr_buf, last_content_line + 2, exit_code, status_text)
-
-                    vim.bo[curr_buf].modifiable = false
-
-                    scroll_windows_to_bottom(curr_buf)
-                end, 5)
-            end,
-        })
+        -- run_buf_cmd(curr_buf, wrapped_cmd, buf_name)
+        run_term_cmd(curr_buf, wrapped_cmd)
 
         vim.api.nvim_buf_set_name(curr_buf, buf_name)
         vim.b[curr_buf].buf_cwd = vim.uv.cwd()
