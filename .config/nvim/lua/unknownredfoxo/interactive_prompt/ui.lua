@@ -429,17 +429,27 @@ function M.open(opts)
     -- Cycle candidates from left to right
     vim.keymap.set("n", "<S-Tab>", function()
         if #current_matches == 0 then return end
-
         local input = prompt:get_input()
+
         if #current_matches == 1 then
-            prompt:set_input(current_matches[1])
+            local choice = (use_display_value == false and Completion.get_value(current_matches[1])) or Completion.get_display(current_matches[1])
+            prompt:set_input(choice)
+            if choice:sub(-1) == "/" then
+                render()
+                return
+            end
         else
             local prefix = Completion.common_prefix(current_matches, input, use_display_value)
             if #prefix > #input then
                 prompt:set_input(prefix)
+                if prefix:sub(-1) == "/" then
+                    render()
+                    return
+                end
             else
-                local first = table.remove(current_matches, #current_matches-1)
-                table.insert(current_matches, 1, first)
+                -- Cycle backward: move last to front
+                local last = table.remove(current_matches, #current_matches)
+                table.insert(current_matches, 1, last)
             end
         end
 
