@@ -1,36 +1,37 @@
-local Completion = {}
+local M = {}
 
 --- Retrieve the display label from candidate's table
 --- @param candidate table The candidate
 --- @return string
-function Completion.get_display(candidate)
+function M.get_display(candidate)
     return type(candidate) == "table" and candidate.display or candidate
 end
 
 --- Retrieve the value from candidate's table
 --- @param candidate string|table The candidate
 --- @return string
-function Completion.get_value(candidate)
+function M.get_value(candidate)
     return type(candidate) == "table" and candidate.value or candidate
 end
 
 --- Filters candidates matching the query string
 --- @param query string User input string
 --- @param candidates string[] List of available items
+--- @param use_display boolean Use display value for filtering rather than the value itself
 --- @return string[]|nil # List of matching candidates
-function Completion.filter(input, candidates)
+function M.filter(input, candidates, use_display)
     if not input or input == "" then
         return candidates
     end
 
+    use_display = use_display or false
     local prefix_matches = {}
     local substring_matches = {}
     local lower_input = input:lower()
 
     for _, candidate in ipairs(candidates) do
-        local value = Completion.get_value(candidate)
+        local value = (use_display == false and M.get_value(candidate)) or M.get_display(candidate)
         local lower_val = value:lower()
-
         if lower_val:sub(1, #input) == lower_input then
             table.insert(prefix_matches, candidate)
         elseif lower_val:find(lower_input, 1, true) then
@@ -50,9 +51,10 @@ end
 --- @param candidates string[] Found list of candidates
 --- @param input string[] User input
 --- @return string
-function Completion.common_prefix(candidates, input)
+function M.common_prefix(candidates, input, use_display)
+    use_display = use_display or false
     if #candidates == 0 then return "" end
-    if #candidates == 1 then return Completion.get_value(candidates[1]) end
+    if #candidates == 1 then return (use_display == false and M.get_value(candidates[1])) or M.get_display(candidates[1]) end
 
     local prefix_candidates = {}
 
@@ -60,7 +62,7 @@ function Completion.common_prefix(candidates, input)
     if input and #input > 0 then
         local lower_input = input:lower()
         for _, match in ipairs(candidates) do
-            local val = Completion.get_value(match)
+            local val = (use_display == false and M.get_value(match)) or M.get_display(match)
             if val:lower():sub(1, #input) == lower_input then
                 table.insert(prefix_candidates, val)
             end
@@ -75,9 +77,9 @@ function Completion.common_prefix(candidates, input)
     end
 
     -- Otherwirse, return the common prefix amongst all candidates
-    local prefix = Completion.get_value(prefix_candidates[1])
+    local prefix = M.get_value(prefix_candidates[1])
     for i = 2, #prefix_candidates do
-        local str = Completion.get_value(prefix_candidates[i])
+        local str = (use_display == false and M.get_value(prefix_candidates[i])) or M.get_display(prefix_candidates[i])
         local j = 1
         while j <= #prefix and j <= #str and prefix:sub(j, j):lower() == str:sub(j, j):lower() do
             j = j + 1
@@ -89,4 +91,4 @@ function Completion.common_prefix(candidates, input)
     return prefix
 end
 
-return Completion
+return M

@@ -105,6 +105,7 @@ function M.select_buffer(opts)
         candidates = candidates,
         show_no_matches = true,
         prefer_candidate = true,
+        filter_by_display_value = true,
         on_submit = function(choice)
             if choice and choice ~= "" then
                 local valid = false

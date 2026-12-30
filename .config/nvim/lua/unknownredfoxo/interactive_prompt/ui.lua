@@ -9,6 +9,7 @@ function M.open(opts)
 
     -- Variable init
     opts = opts or {}
+    local use_display_value = opts.filter_by_display_value or false
     local prefer_candidate = opts.prefer_candidate or false
     local show_no_matches = opts.show_no_matches or false
     local default_input = opts.default_input or ""
@@ -181,12 +182,12 @@ function M.open(opts)
             current_matches = override_matches
         else
             local candidates = candidates_provider(query_input)
-            current_matches = Completion.filter(query_input, candidates)
+            current_matches = Completion.filter(query_input, candidates, use_display_value)
         end
 
         completion_str = ""
         local max_visible = 5
-        local common = Completion.common_prefix(current_matches, query_input)
+        local common = Completion.common_prefix(current_matches, query_input, use_display_value)
         local common_suffix = common:sub(#query_input + 1)
 
         -- More than 1 candidate found from user input: [User input] {cand1 | cand2 | cand3 | cand4 | ...}
@@ -216,7 +217,7 @@ function M.open(opts)
 
         -- When only 1 candidate is found: [User input] [candidate]
         elseif #current_matches == 1 then
-            local matched_value = Completion.get_value(current_matches[1])
+            local matched_value = (use_display_value == false and Completion.get_value(current_matches[1])) or Completion.get_display(current_matches[1])
             local matched_display = Completion.get_display(current_matches[1])
 
             local suffix_source = matched_value
@@ -397,7 +398,7 @@ function M.open(opts)
         local input = prompt:get_input()
 
         if #current_matches == 1 then
-            local choice = Completion.get_value(current_matches[1])
+            local choice = (use_display_value == false and Completion.get_value(current_matches[1])) or Completion.get_display(current_matches[1])
             prompt:set_input(choice)
 
             -- If candidate is a directory, re-evaluate candidates immediately
@@ -406,7 +407,7 @@ function M.open(opts)
                 return
             end
         else
-            local prefix = Completion.common_prefix(current_matches, input)
+            local prefix = Completion.common_prefix(current_matches, input, use_display_value)
             if #prefix > #input then
                 prompt:set_input(prefix)
 
@@ -433,7 +434,7 @@ function M.open(opts)
         if #current_matches == 1 then
             prompt:set_input(current_matches[1])
         else
-            local prefix = Completion.common_prefix(current_matches, input)
+            local prefix = Completion.common_prefix(current_matches, input, use_display_value)
             if #prefix > #input then
                 prompt:set_input(prefix)
             else
@@ -448,7 +449,7 @@ function M.open(opts)
     vim.keymap.set("n", "<C-l>", function()
         if #current_matches == 0 then return end
 
-        local choice = Completion.get_value(current_matches[1])
+        local choice = (use_display_value == false and Completion.get_value(current_matches[1])) or Completion.get_display(current_matches[1])
         prompt:set_input(choice)
 
         render()

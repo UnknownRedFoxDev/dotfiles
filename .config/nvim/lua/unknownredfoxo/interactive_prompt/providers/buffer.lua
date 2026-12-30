@@ -69,7 +69,8 @@ function M.get_candidates()
                 end
 
                 -- Final concat of the minimal suffix for the current item of group of basename
-                item.display_name = table.concat(parts, "/", #parts - suffix_len + 1)
+                -- item.display_name = table.concat(parts, "/", #parts - suffix_len + 1)
+                item.display_name = parts[#parts - suffix_len + 1] .. "<" .. parts[#parts] .. ">"
             end
         end
     end
@@ -78,7 +79,7 @@ function M.get_candidates()
     for _, item in ipairs(raw_buffers) do
         table.insert(candidates, {
             display = item.display_name,
-            value = item.display_name,
+            value = item.full_path,
         })
     end
 
