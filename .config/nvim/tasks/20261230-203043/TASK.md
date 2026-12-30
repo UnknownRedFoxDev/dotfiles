@@ -1,5 +1,5 @@
 # Change minimal suffix to be suffix<basename>
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 100
 - TAGS: IP,buffer

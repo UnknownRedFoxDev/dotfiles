@@ -68,3 +68,4 @@ vim.api.nvim_create_user_command("FindFile", FindFile, { range = true, nargs = "
 vim.api.nvim_create_user_command("GrepByCwd", GrepByCwd, { range = true, nargs = "?" })
 vim.api.nvim_create_user_command("CopyHuidToClipboard", copyHuidToClipboard, {})
 vim.api.nvim_create_user_command("FindFirstError", FindFirstError, {})
+vim.api.nvim_create_user_command("RenameBuffer", RenameBuffer, {})

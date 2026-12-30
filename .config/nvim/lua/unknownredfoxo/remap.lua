@@ -9,6 +9,7 @@ vim.keymap.set("n", "<leader>u", vim.cmd.UndotreeToggle)
 vim.keymap.set("n", "<Esc>", vim.cmd.nohlsearch)
 vim.keymap.set("n", "<C-c>", vim.cmd.nohlsearch)
 
+vim.keymap.set("n", "<A-B>", RenameBuffer)
 vim.keymap.set("n", "<A-b>", function()
     require("unknownredfoxo.interactive_prompt").select_buffer()
 end, { desc = "Find buffer" })

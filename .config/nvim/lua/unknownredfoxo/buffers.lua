@@ -246,6 +246,7 @@ end
 
 function M.execute_command_buffer(cmd, wrapped_cmd, buf_name)
     local curr_buf = vim.api.nvim_get_current_buf()
+    local old_name = vim.fs.basename(vim.api.nvim_buf_get_name(curr_buf))
     local reuse_curr_win = (vim.b[curr_buf].cmd_ran ~= nil)
     curr_buf = M.create_custom_buffer(buf_name, reuse_curr_win, true)
 
@@ -253,7 +254,11 @@ function M.execute_command_buffer(cmd, wrapped_cmd, buf_name)
         -- run_buf_cmd(curr_buf, wrapped_cmd, buf_name)
         run_term_cmd(curr_buf, wrapped_cmd)
 
-        vim.api.nvim_buf_set_name(curr_buf, buf_name)
+        if reuse_curr_win == true then
+            vim.api.nvim_buf_set_name(curr_buf, old_name)
+        else
+            vim.api.nvim_buf_set_name(curr_buf, buf_name)
+        end
         vim.b[curr_buf].buf_cwd = vim.uv.cwd()
         vim.b[curr_buf].cmd_ran = cmd
         vim.cmd("normal! G")
