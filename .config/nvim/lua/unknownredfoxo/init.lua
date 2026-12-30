@@ -19,7 +19,6 @@ vim.opt.clipboard = "unnamedplus"
 vim.cmd("language en_US")
 
 require("unknownredfoxo.lazy")
-require("unknownredfoxo.customFunc")
 require("unknownredfoxo.autocmd")
 require("unknownredfoxo.remap")
 require("unknownredfoxo.interactive_prompt.cwd").setup()

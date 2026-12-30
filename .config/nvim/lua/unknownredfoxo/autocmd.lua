@@ -38,9 +38,10 @@ vim.api.nvim_create_autocmd("WinLeave", {
   end,
 })
 
-vim.api.nvim_create_user_command("FindTask", FindTaskByHUID, {})
-vim.api.nvim_create_user_command("AlignRegex", AlignSections, { range = true, nargs = "?" })
-vim.api.nvim_create_user_command("GrepByCwd", GrepByCwd, { range = true, nargs = "?" })
-vim.api.nvim_create_user_command("CopyHuidToClipboard", copyHuidToClipboard, {})
-vim.api.nvim_create_user_command("FindFirstError", FindFirstError, {})
-vim.api.nvim_create_user_command("RenameBuffer", RenameBuffer, {})
+local utils = require("unknownredfoxo.utils")
+vim.api.nvim_create_user_command("FindTask",            utils.tasks.findTaskByHUID, {})
+vim.api.nvim_create_user_command("CopyHuidToClipboard", utils.tasks.copyHuidToClipboard, {})
+vim.api.nvim_create_user_command("GrepByCwd",           utils.search.grepByCwd, { range = true, nargs = "?" })
+vim.api.nvim_create_user_command("FindFirstError",      utils.search.findFirstError, {})
+vim.api.nvim_create_user_command("RenameBuffer",        utils.buffers.renameBuffer, {})
+vim.api.nvim_create_user_command("AlignRegex",          utils.text.alignSections, { range = true, nargs = "?" })
